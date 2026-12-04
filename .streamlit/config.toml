@@ -1,0 +1,10 @@
+[theme]
+base = "light"
+primaryColor = "#5E7D2E"            # palo verde
+backgroundColor = "#F3F4F0"         # caliche
+secondaryBackgroundColor = "#E6E9E0"
+textColor = "#22302A"               # palo fierro
+font = "sans serif"
+
+[server]
+headless = true

@@ -1,0 +1,55 @@
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Entornos virtuales
+.venv/
+venv/
+ds_env/
+
+# Credenciales y secretos
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+credentials.json
+
+# Archivos temporales
+*.tmp
+*.tmp.nc
+
+# Logs
+*.log
+logs/
+
+# Metadatos de Windows
+*:Zone.Identifier
+Thumbs.db
+.DS_Store
+
+# Archivos de editores
+.vscode/
+.idea/
+
+# Datos satelitales pesados
+*.tif
+*.tiff
+*.jp2
+*.nc
+
+# Directorios de datos generados
+data/raw/
+data/interim/
+data/processed/
+
+# Bases de datos locales
+*.db
+*.sqlite
+*.sqlite3
+

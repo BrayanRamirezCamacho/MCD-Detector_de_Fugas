@@ -1,0 +1,32 @@
+# Corre el pipeline cada 6 horas y guarda los resultados en el repositorio.
+# El dashboard (por ejemplo en Streamlit Community Cloud) lee esos archivos.
+name: Detector de fugas
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"   # cada 6 horas; Sentinel-2 pasa sobre Hermosillo cerca de las 11:00 hora local
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  detectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Ingesta y detección
+        run: python run_pipeline.py
+      - name: Guardar resultados
+        run: |
+          git config user.name "detector-fugas"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet || git commit -m "Actualización $(date -u +%F)"
+          git push
