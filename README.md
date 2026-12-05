@@ -47,6 +47,16 @@ La primera corrida descarga `PIPELINE_HISTORY_DAYS` días de historia (540 por d
 tarda varios minutos (ver tiempos medidos abajo); el dashboard no aparece hasta que termine.
 Las siguientes corridas solo descargan las escenas nuevas.
 
+Tiempos medidos el 5 dic 2026 en el entorno de pruebas (desde un clon limpio, sin caché
+de Docker ni volúmenes): construcción de la imagen ~1 min; primera corrida del pipeline con
+540 días, 7 min 16 s (115 fechas, 229 items STAC); `docker compose up --build` completo hasta
+que arranca el dashboard, 8 min 29 s; corrida siguiente sin escenas nuevas, ~10 s.
+
+> **Lluvia (Open-Meteo).** Si Open-Meteo no responde (por ejemplo, 429 por límite diario de
+> solicitudes), el pipeline registra un `WARNING` y **continúa sin filtro de lluvia**, lo que
+> produce alarmas espurias después de lluvias. Revisa `docker compose logs pipeline`. Corregir
+> este comportamiento está planeado para el bloque de manejo de fallos.
+
 ### Comandos habituales
 
 ```bash
