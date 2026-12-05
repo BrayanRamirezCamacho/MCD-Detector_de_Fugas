@@ -61,6 +61,11 @@ def descargar(items) -> xr.Dataset | None:
     )
     with _entorno_gdal():
         ds = ds.compute(scheduler="threads")
+    # odc-stac entrega la hora de adquisición (p. ej. 17:59:09). El cubo usa el
+    # día solar a medianoche. Se normaliza el Dataset de origen ANTES de armar la
+    # salida: si solo se normalizara la coordenada de `salida`, xarray alinearía
+    # las bandas por etiqueta de tiempo, ninguna coincidiría y todo quedaría en NaN.
+    ds = ds.assign_coords(time=ds.time.values.astype("datetime64[D]").astype("datetime64[ns]"))
 
     # Metadatos por día (el sitio cae entre dos tiles; groupby los fusiona)
     por_dia = {}
@@ -70,7 +75,7 @@ def descargar(items) -> xr.Dataset | None:
     offsets = np.array([_desplazamiento(por_dia[d]) for d in dias], dtype="float32")
     plataformas = [por_dia[d].properties.get("platform", "") for d in dias]
 
-    salida = xr.Dataset(coords={"time": ds.time.values.astype("datetime64[D]").astype("datetime64[ns]"),
+    salida = xr.Dataset(coords={"time": ds.time.values,
                                 "y": ds.y.values, "x": ds.x.values})
     for b in BANDAS_REFLECTANCIA:
         dn = ds[b].astype("float32")
