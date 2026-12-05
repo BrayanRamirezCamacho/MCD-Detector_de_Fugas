@@ -1,0 +1,49 @@
+# Lo que no entra al contexto de construcción de la imagen.
+
+# Control de versiones y CI
+.git
+.gitignore
+.github
+
+# Entornos y cachés locales de Python
+.venv
+venv
+ds_env
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.ipynb_checkpoints
+
+# Secretos y configuración local: se inyectan en tiempo de ejecución, nunca en la imagen
+.env
+.env.*
+.streamlit/secrets.toml
+credentials.json
+
+# Datos generados: viven en el volumen app_data, no en la imagen.
+# Se conserva sensibilidad.csv porque está versionado y el dashboard lo lee.
+data/*
+!data/sensibilidad.csv
+*.nc
+*.db
+*.sqlite
+*.sqlite3
+*.tif
+*.tiff
+
+# Logs y temporales
+*.log
+logs
+*.tmp
+
+# Docker y editores
+Dockerfile
+compose*.yaml
+docker-compose*.yml
+.dockerignore
+.vscode
+.idea
+.DS_Store
+Thumbs.db

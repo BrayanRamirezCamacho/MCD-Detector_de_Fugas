@@ -1,0 +1,81 @@
+# Sistema completo: base de datos, pipeline y dashboard.
+#
+#   docker compose up --build
+#
+# Orden de arranque:  db (sana)  ->  pipeline (termina con éxito)  ->  dashboard
+# Las variables ${...} se leen de .env (ver .env.example); todas tienen un valor
+# por defecto para que el sistema arranque desde un clon limpio sin configurar nada.
+
+name: detector-agua
+
+x-app: &app
+  image: detector-agua:0.1.0
+  environment:
+    # Aún no se usa: el pipeline sigue escribiendo en SQLite (data/fugas.db).
+    # La migración a PostgreSQL/PostGIS es el siguiente bloque de trabajo.
+    DATABASE_URL: postgresql://${POSTGRES_USER:-fugas}:${POSTGRES_PASSWORD:-fugas_local}@db:5432/${POSTGRES_DB:-fugas}
+  volumes:
+    - app_data:/app/data
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fugas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fugas_local}
+      POSTGRES_DB: ${POSTGRES_DB:-fugas}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      # Solo accesible desde la máquina local, para inspección con psql u otro cliente
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  pipeline:
+    <<: *app
+    # La imagen se construye una sola vez, aquí; el dashboard reutiliza la misma.
+    build:
+      context: .
+    # Una corrida: descarga solo las escenas que faltan en el volumen y
+    # recalcula la detección. En la primera corrida descarga la historia indicada.
+    command: ["python", "run_pipeline.py", "--historia", "${PIPELINE_HISTORY_DAYS:-540}"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  dashboard:
+    <<: *app
+    pull_policy: never   # imagen local construida por el servicio pipeline
+    command:
+      - streamlit
+      - run
+      - app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --browser.gatherUsageStats=false
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      db:
+        condition: service_healthy
+      pipeline:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  # Rásters NetCDF, base SQLite temporal y CSV de sensibilidad
+  app_data:
+  # Datos de PostgreSQL/PostGIS
+  pg_data:

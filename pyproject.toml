@@ -1,0 +1,47 @@
+[project]
+name = "detector-agua-superficial"
+version = "0.1.0"
+description = "Identificación de anomalías compatibles con presencia de agua superficial a partir de Sentinel-2 (Bosque Memorial Yáñez, Hermosillo)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Rangos compatibles; las versiones exactas quedan fijadas en uv.lock.
+# Los mínimos corresponden a las versiones con las que se desarrolló y validó
+# el prototipo (oct 2026), para no resolver versiones más antiguas no probadas.
+dependencies = [
+    # Ingesta: catálogo STAC de Microsoft Planetary Computer
+    "pystac-client>=0.9",
+    "planetary-computer>=1.0",
+    "odc-stac>=0.5",
+    "rasterio>=1.5",
+    # Cubo de datos y cálculo
+    "xarray>=2026.9",
+    "netcdf4>=1.7",
+    "numpy>=2.0",
+    "scipy>=1.17",
+    "pandas>=3.0",
+    # Geometría y proyecciones
+    "shapely>=2.1",
+    "pyproj>=3.7",
+    # Precipitación (Open-Meteo)
+    "requests>=2.32",
+    # Dashboard
+    "streamlit>=1.66",
+    "streamlit-folium>=0.27",
+    "folium>=0.20",
+    "altair>=6.0",
+    "matplotlib>=3.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+]
+
+[tool.uv]
+# El proyecto se ejecuta como scripts de nivel superior (run_pipeline.py,
+# app.py), no como paquete instalable: uv solo gestiona el entorno.
+package = false
+# Resolución reproducible: uv ignora versiones publicadas después de esta fecha,
+# que es cuando se validó el prototipo de punta a punta. Para actualizar
+# dependencias a propósito, mover la fecha y volver a ejecutar `uv lock`.
+exclude-newer = "2026-10-25T00:00:00Z"

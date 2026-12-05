@@ -1,5 +1,10 @@
-# Corre el pipeline cada 6 horas y guarda los resultados en el repositorio.
-# El dashboard (por ejemplo en Streamlit Community Cloud) lee esos archivos.
+# Corre el pipeline cada 6 horas en GitHub Actions.
+#
+# ESTADO: heredado del prototipo y nunca ejecutado. Desde que data/*.nc y
+# data/*.db están en .gitignore, el paso "Guardar resultados" no persiste nada,
+# así que cada corrida empieza sin historia. El mecanismo de ejecución del
+# proyecto es Docker Compose; este workflow se revisará o eliminará cuando se
+# defina la operación continua.
 name: Detector de fugas
 
 on:
@@ -16,13 +21,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
+          version: "0.11.32"
           python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
+      - name: Instalar dependencias desde uv.lock
+        run: uv sync --locked --no-dev
       - name: Ingesta y detección
-        run: python run_pipeline.py
+        run: uv run --no-sync python run_pipeline.py
       - name: Guardar resultados
         run: |
           git config user.name "detector-fugas"
