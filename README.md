@@ -14,21 +14,84 @@ bosques urbanos con imágenes Sentinel-2 gratuitas, sin sensores en campo.
 3. **Dashboard** (`app.py`): mapa con las anomalías, alarmas con ubicación y fecha,
    botones para marcarlas como atendidas o descartadas, y un simulador de fugas.
 
-## Uso
+## Ejecución reproducible
+
+### Requisitos
+
+- Docker Engine con Docker Compose v2 (Docker Desktop en Windows o macOS).
+- Conexión a internet: el pipeline descarga imágenes de Microsoft Planetary Computer
+  y precipitación de Open-Meteo. Ninguna de las dos fuentes pide cuenta ni credenciales.
+- Unos 3 GB libres en disco para imágenes base, la imagen del sistema y los volúmenes.
+
+### Arranque desde un clon limpio
 
 ```bash
-pip install -r requirements.txt
-python run_pipeline.py              # actualiza datos y detecta (lo que corre el cron)
-streamlit run app.py                # dashboard en http://localhost:8501
-python evaluar_sensibilidad.py      # mide el área mínima detectable (~5 min)
+git clone https://github.com/BrayanRamirezCamacho/MCD-Detector_de_Fugas.git
+cd MCD-Detector_de_Fugas
+docker compose up --build
 ```
 
-La carpeta `data/` ya trae 17 meses de historia procesada (mayo 2025 a octubre 2026),
-así que el dashboard abre de inmediato. Si se borra, la primera corrida tarda ~15 minutos.
+No hace falta crear `.env`: `compose.yaml` trae valores por defecto para desarrollo local.
+Para cambiarlos, `cp .env.example .env` y edita los valores **antes** del primer arranque
+(la contraseña de PostgreSQL queda fijada en el volumen la primera vez).
 
-Para operación continua, `.github/workflows/pipeline.yml` corre el pipeline cada 6 horas
-en GitHub Actions y guarda los resultados; el dashboard puede publicarse gratis en
-Streamlit Community Cloud apuntando al mismo repositorio.
+Compose levanta tres servicios en este orden:
+
+| Servicio | Qué hace | Termina cuando |
+|---|---|---|
+| `db` | PostgreSQL 17 con PostGIS 3.5. **Todavía no lo usa el pipeline** (la migración desde SQLite es el siguiente bloque) | Sigue corriendo |
+| `pipeline` | Descarga las escenas Sentinel-2 que faltan, consulta la lluvia y recalcula la detección | Termina al acabar la corrida (código de salida 0) |
+| `dashboard` | Streamlit en <http://localhost:8501>. Arranca solo si el pipeline terminó con éxito | Sigue corriendo |
+
+La primera corrida descarga `PIPELINE_HISTORY_DAYS` días de historia (540 por defecto) y
+tarda varios minutos (ver tiempos medidos abajo); el dashboard no aparece hasta que termine.
+Las siguientes corridas solo descargan las escenas nuevas.
+
+### Comandos habituales
+
+```bash
+docker compose up --build -d                 # todo en segundo plano
+docker compose logs -f pipeline              # seguir la corrida del pipeline
+docker compose ps -a                         # estado de los servicios (pipeline: Exited (0) = éxito)
+docker compose run --rm pipeline             # nueva corrida incremental (datos nuevos + detección)
+docker compose run --rm pipeline python run_pipeline.py --solo-deteccion   # recalcular sin descargar
+docker compose run --rm pipeline python evaluar_sensibilidad.py            # prueba de sensibilidad (~8 min)
+docker compose exec db psql -U fugas -d fugas -c "SELECT postgis_full_version();"
+docker compose down                          # detener, conservando los datos
+docker compose down -v                       # detener y BORRAR los volúmenes (empezar de cero)
+```
+
+### Volúmenes persistentes
+
+| Volumen | Montado en | Contenido |
+|---|---|---|
+| `app_data` | `/app/data` (pipeline y dashboard) | `cubo.nc` (bandas Sentinel-2), `anomalias.nc` (índices y z-scores), `fugas.db` (SQLite temporal), `sensibilidad.csv` |
+| `pg_data` | `/var/lib/postgresql/data` (db) | Datos de PostgreSQL |
+
+Los datos sobreviven a `docker compose down` y a reconstrucciones de la imagen; solo
+`docker compose down -v` los borra. Para copiar un archivo del volumen a tu máquina:
+`docker compose cp dashboard:/app/data/fugas.db ./fugas.db`.
+
+### Desarrollo local sin Docker (opcional)
+
+```bash
+uv sync                                   # crea .venv con las versiones exactas de uv.lock
+uv run python run_pipeline.py --historia 540
+uv run streamlit run app.py
+```
+
+En Windows y macOS, `rasterio` y `netCDF4` se instalan desde wheels que ya incluyen GDAL y
+HDF5. En Linux, el wheel de `rasterio` necesita la biblioteca de sistema `libexpat1`.
+
+### Dependencias
+
+- `pyproject.toml` declara las dependencias directas con versiones mínimas.
+- `uv.lock` fija todas las versiones, incluidas las transitivas. Se genera con `uv lock`;
+  no se edita a mano.
+- `exclude-newer` en `pyproject.toml` limita la resolución a paquetes publicados antes del
+  25 oct 2026, fecha en que se validó el prototipo. Para actualizar dependencias a propósito:
+  mover esa fecha, ejecutar `uv lock` y volver a validar.
+- La imagen instala con `uv sync --locked`, que falla si `uv.lock` no corresponde a `pyproject.toml`.
 
 ## Resultados sobre el histórico real
 
@@ -89,3 +152,9 @@ es la mejor evidencia posible para el pitch.**
 | `run_pipeline.py` | Punto de entrada del pipeline |
 | `app.py` | Dashboard en Streamlit |
 | `evaluar_sensibilidad.py` | Prueba de área mínima detectable |
+| `pyproject.toml` | Dependencias directas y configuración de uv (Python 3.12) |
+| `uv.lock` | Versiones exactas de todas las dependencias (generado por `uv lock`) |
+| `Dockerfile` | Imagen única del sistema (pipeline y dashboard) |
+| `compose.yaml` | Servicios `db`, `pipeline` y `dashboard`, y volúmenes persistentes |
+| `.env.example` | Variables configurables, sin credenciales reales |
+| `.dockerignore` | Archivos excluidos de la imagen (datos, secretos, entornos locales) |
